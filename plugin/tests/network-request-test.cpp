@@ -116,7 +116,7 @@ int main(int argc, char **argv)
 
   // An answer that is not JSON reads as an empty body.
   service.response = http(502, "oops", "text/plain");
-  reply = callSynqframe(settings, "GET", "/api/sessions/s1");
+  reply = callSynqframe(settings, "GET", "/api/me/show");
   CHECK(reply.completed && reply.status == 502 && reply.body.isEmpty());
 
   // No answer: given up within the timeout, with no status.
@@ -131,13 +131,13 @@ int main(int argc, char **argv)
   service.response = http(200, R"({"scenes":[]})");
   QObject context;
   std::optional<HttpReply> answered;
-  asyncHttp(&context, synqframeCall(settings, "GET", "/api/sessions/s1/layout?scope=resolved"),
+  asyncHttp(&context, synqframeCall(settings, "GET", "/api/me/layout?scope=resolved"),
             [&answered](const HttpReply &reply) { answered = reply; });
   QElapsedTimer waited;
   waited.start();
   while (!answered && waited.elapsed() < 5000) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
   CHECK(answered && answered->ok() && answered->json().contains("scenes"));
-  CHECK(service.last.path == "/api/sessions/s1/layout?scope=resolved" && service.last.authorization == "Bearer tok-123");
+  CHECK(service.last.path == "/api/me/layout?scope=resolved" && service.last.authorization == "Bearer tok-123");
   waitForHttpCalls();
 
   if (failures) {
