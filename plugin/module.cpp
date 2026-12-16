@@ -41,6 +41,7 @@
 #include <QSet>
 
 #include <algorithm>
+#include <utility>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -215,6 +216,18 @@ std::optional<ProgramScenes> agreedProgram;
 // its scenes, by UUID: program.scene's live null puts it back.
 QString ownSceneBeforeWeb;
 QTimer *programSendTimer = nullptr;
+// A web live switch that came while OBS was mid-transition (OBS drops a switch then: studio mode
+// always, a stinger too): made once the transition stops, the latest one winning.
+QString webLiveAfterTransition;
+
+bool transitioning()
+{
+  obs_source_t *transition = obs_get_output_source(0);
+  if (!transition) return false;
+  const float t = obs_transition_get_time(transition);
+  obs_source_release(transition);
+  return t > 0.0f && t < 1.0f;
+}
 
 QString sceneMark(obs_source_t *scene)
 {
@@ -545,10 +558,19 @@ void switchVerticalTo(const QString &id)
   }
 }
 
+void applyProgramScenes(const QJsonObject &state);
+
 // OBS switched scenes, a transition ended, or studio mode turned on or off: the person's own
 // program follows (program.scene, origin obs) when it differs from what both sides agreed.
 void sendProgramScenes()
 {
+  // A web switch held for the transition: made now, instead of telling the web what OBS shows.
+  if (!webLiveAfterTransition.isEmpty() && !transitioning()) {
+    const QString live = std::exchange(webLiveAfterTransition, QString());
+    blog(LOG_INFO, "[Synqframe] The transition ended: live %s, as the web asked meanwhile", live.toUtf8().constData());
+    applyProgramScenes(QJsonObject{{QStringLiteral("live"), live}});
+    return;
+  }
   // Why OBS's switch wasn't sent, said once per reason (until it changes).
   static QString lastSkip;
   const auto skip = [](const QString &why) {
@@ -592,6 +614,7 @@ void applyProgramScenes(const QJsonObject &state)
   const auto known = [](const QString &id) {
     return std::any_of(webScenes.cbegin(), webScenes.cend(), [&id](const WebScene &scene) { return scene.id == id; });
   };
+  if (state.contains(QStringLiteral("live"))) webLiveAfterTransition.clear(); // the latest live wins
   ProgramScenes want = agreedProgram.value_or(obsProgramScenes());
   // live null: back to the creator's own scene from before the web's last live switch, if any.
   bool restoreOwn = false;
@@ -630,6 +653,12 @@ void applyProgramScenes(const QJsonObject &state)
   } else if (!want.live.isEmpty()) {
     obs_source_t *current = obs_frontend_get_current_scene();
     const bool already = current && sceneMark(current) == want.live;
+    if (!already && transitioning()) {
+      // OBS would drop the switch: it is made when the transition stops (sendProgramScenes).
+      webLiveAfterTransition = want.live;
+      if (current) obs_source_release(current);
+      return;
+    }
     if (!already) {
       if (current && sceneMark(current).isEmpty()) ownSceneBeforeWeb = QString::fromUtf8(obs_source_get_uuid(current));
       if (obs_source_t *scene = sceneForId(want.live, false)) {
