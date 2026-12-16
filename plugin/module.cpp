@@ -212,7 +212,7 @@ struct ProgramScenes {
 };
 std::optional<ProgramScenes> agreedProgram;
 // The creator's own scene (no web id) that was on air when the web last switched live to one of
-// its scenes, by UUID: program.scene's live null (BRB off) puts it back.
+// its scenes, by UUID: program.scene's live null puts it back.
 QString ownSceneBeforeWeb;
 QTimer *programSendTimer = nullptr;
 
@@ -635,6 +635,13 @@ void applyProgramScenes(const QJsonObject &state)
       if (obs_source_t *scene = sceneForId(want.live, false)) {
         obs_frontend_set_current_scene(scene);
         obs_source_release(scene);
+      } else {
+        // One of the web's scenes with no OBS scene yet (the scene sync makes it at the next
+        // snapshot): OBS stays on what it shows, and the web is told so if that is one of its own.
+        blog(LOG_WARNING, "[Synqframe] Live scene %s isn't in OBS yet: OBS stays on its scene", want.live.toUtf8().constData());
+        if (current) obs_source_release(current);
+        sendProgramScenes();
+        return;
       }
     }
     if (current) obs_source_release(current);
