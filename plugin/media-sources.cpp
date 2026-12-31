@@ -3,6 +3,7 @@
 
 #include "media-sources.hpp"
 
+#include "media-file.hpp"
 #include "network-request.hpp"
 
 #include <obs-module.h>
@@ -78,7 +79,8 @@ QString mediaFile(const QJsonObject &media, bool video, const QString &id)
   const QString url = media.value("url").toString();
   static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{64}$"));
   if (!hex.match(sha256).hasMatch() || !url.startsWith(QStringLiteral("https://"))) return {};
-  const QString path = mediaPath(sha256, url, video);
+  const QString asSaved = mediaPath(sha256, url, video);
+  const QString path = video ? asSaved : namedAsGif(asSaved);
   if (QFile::exists(path)) return path;
   const bool started = waiting.contains(sha256);
   waiting[sha256].insert(id);
@@ -101,7 +103,7 @@ QString mediaFile(const QJsonObject &media, bool video, const QString &id)
                        : "it could not be saved");
     for (const QString &id : waiting.take(sha256)) {
       const auto found = held.constFind(id);
-      if (saved && found != held.cend() && found->sha256 == sha256) setFile(found->source, video, path);
+      if (saved && found != held.cend() && found->sha256 == sha256) setFile(found->source, video, video ? path : namedAsGif(path));
     }
   });
   return {};

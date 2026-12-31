@@ -94,6 +94,12 @@ target_include_directories(credential-refresh-test PRIVATE "${CMAKE_CURRENT_SOUR
 target_link_libraries(credential-refresh-test PRIVATE Qt::Core)
 target_compile_features(credential-refresh-test PRIVATE cxx_std_20)
 
+# A downloaded GIF named so OBS animates it (media-file.hpp): Qt Core only.
+add_executable(media-file-test tests/media-file-test.cpp)
+target_include_directories(media-file-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(media-file-test PRIVATE Qt::Core)
+target_compile_features(media-file-test PRIVATE cxx_std_20)
+
 add_executable(golive-test tests/golive-test.cpp golive.cpp)
 target_include_directories(golive-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(golive-test PRIVATE Qt::Core)

@@ -56,6 +56,7 @@ if ($Test) {
     "golive-test" = "plugin"
     "scene-sync-test" = "plugin"
     "layout-stacking-test" = "plugin"
+    "media-file-test" = "plugin"
     "network-request-test" = "plugin"
     "speech-detector-test" = "plugin\core"
     "capture-time-sei-test" = "vendor\synqframe-protocol"
